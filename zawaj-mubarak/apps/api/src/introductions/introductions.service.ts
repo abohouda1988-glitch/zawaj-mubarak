@@ -50,12 +50,14 @@ export class IntroductionsService {
  async getMessages(userId:string,id:string){
   const row=await this.intros.findById(id);if(!row)throw new NotFoundException('المحادثة غير موجودة');
   if(row.requesterUserId!==userId&&row.targetUserId!==userId)throw new ForbiddenException('غير مصرح');
+  await this.assertNotBlocked(row.requesterUserId,row.targetUserId);
   if(row.status!=='accepted'||row.paymentStatus!=='paid')throw new BadRequestException('المحادثة غير مفعلة');
   return this.messages.find({introductionId:id}).sort({createdAt:1}).limit(200).select('senderUserId body createdAt read').lean();
  }
  async setPhoneConsent(userId:string,id:string,granted:boolean){
   const row=await this.intros.findById(id);if(!row)throw new NotFoundException('الطلب غير موجود');
   if(row.requesterUserId!==userId&&row.targetUserId!==userId)throw new ForbiddenException('غير مصرح');
+  await this.assertNotBlocked(row.requesterUserId,row.targetUserId);
   if(row.status!=='accepted'||row.paymentStatus!=='paid')throw new BadRequestException('يلزم قبول الطلب وتفعيل التواصل أولاً');
   if(row.requesterUserId===userId)row.requesterPhoneConsent=granted;else row.targetPhoneConsent=granted;
   await row.save();
@@ -65,6 +67,7 @@ export class IntroductionsService {
  async sharedPhones(userId:string,id:string){
   const row=await this.intros.findById(id);if(!row)throw new NotFoundException('الطلب غير موجود');
   if(row.requesterUserId!==userId&&row.targetUserId!==userId)throw new ForbiddenException('غير مصرح');
+  await this.assertNotBlocked(row.requesterUserId,row.targetUserId);
   if(row.status!=='accepted'||row.paymentStatus!=='paid'||!row.requesterPhoneConsent||!row.targetPhoneConsent)throw new ForbiddenException('لا يمكن عرض الرقم قبل قبول الطرفين وتفعيل التواصل وموافقة الطرفين على مشاركة الهاتف');
   const [a,b]=await Promise.all([this.users.findById(row.requesterUserId).select('phone').lean(),this.users.findById(row.targetUserId).select('phone').lean()]);
   return{requesterPhone:a?.phone||null,targetPhone:b?.phone||null};

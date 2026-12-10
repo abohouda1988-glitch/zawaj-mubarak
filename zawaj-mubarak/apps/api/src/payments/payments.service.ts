@@ -22,7 +22,7 @@ export class PaymentsService{
   const user=await this.users.findById(userId).lean();const profile=await this.profiles.findOne({ownerId:userId}).lean();
   if(!user?.phone||!profile)throw new BadRequestException('بيانات الحساب غير مكتملة');
   const reference=randomUUID();const payment=await this.payments.create({merchantReference:reference,introductionId,userId,amountCents:Math.round(amount*100),currency:'EGP',status:'pending'});
-  const names=String(profile.displayName||'Zawaj User').trim().split(/\s+/);const base=(process.env.PAYMOB_BASE_URL||'https://accept.paymob.com').replace(/\/$/,'');
+  const names=String(profile.displayName||'Zawaj User').trim().split(' ');const baseRaw=process.env.PAYMOB_BASE_URL||'https://accept.paymob.com';const base=baseRaw.endsWith('/')?baseRaw.slice(0,-1):baseRaw;
   const payload={amount:payment.amountCents,currency:'EGP',payment_methods:methods,items:[{name:'تفعيل التواصل - زواج مبارك',amount:payment.amountCents,description:'رسوم تفعيل التواصل داخل المنصة',quantity:1}],billing_data:{first_name:names[0]||'User',last_name:names.slice(1).join(' ')||'Zawaj',phone_number:user.phone,city:profile.governorate,country:'EGY',state:profile.governorate},special_reference:reference,extras:{merchant_order_id:reference,introduction_id:introductionId},notification_url:notify,redirection_url:process.env.PAYMOB_REDIRECTION_URL};
   let response:Response;
   try{response=await fetch(base+'/v1/intention/',{method:'POST',headers:{Authorization:'Token '+secret,'Content-Type':'application/json'},body:JSON.stringify(payload)});}catch{await this.payments.updateOne({_id:payment._id},{$set:{status:'unknown'}});throw new BadRequestException('انقطع الاتصال أثناء إنشاء عملية الدفع؛ نتيجتها غير مؤكدة. لا تعاود الدفع حتى تتم مراجعتها.');}

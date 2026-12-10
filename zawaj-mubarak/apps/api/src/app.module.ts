@@ -9,5 +9,6 @@ import {AuthModule} from './auth/auth.module';
 import {IntroductionsModule} from './introductions/introductions.module';
 import {PaymentsModule} from './payments/payments.module';
 import {ReportsModule} from './reports/reports.module';
-@Module({imports:[ConfigModule.forRoot({isGlobal:true}),MongooseModule.forRoot(process.env.MONGODB_URI||'mongodb://127.0.0.1:27017/zawaj_mubarak'),AuthModule,ProfilesModule,IntroductionsModule,PaymentsModule,ReportsModule],controllers:[HealthController],providers:[{provide:APP_GUARD,useClass:RateLimitGuard}]})
+import {SafetyModule} from './safety/safety.module';
+@Module({imports:[ConfigModule.forRoot({isGlobal:true}),MongooseModule.forRoot(process.env.MONGODB_URI||'mongodb://127.0.0.1:27017/zawaj_mubarak'),AuthModule,ProfilesModule,IntroductionsModule,PaymentsModule,ReportsModule,SafetyModule],controllers:[HealthController],providers:[{provide:APP_GUARD,useClass:RateLimitGuard}]})
 export class AppModule{}

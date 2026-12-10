@@ -10,7 +10,7 @@ import {Message,MessageDocument} from './message.schema';
 export class IntroductionsService {
  constructor(@InjectModel(Profile.name) private profiles:Model<ProfileDocument>,@InjectModel(User.name) private users:Model<UserDocument>,@InjectModel(Consent.name) private consents:Model<ConsentDocument>,@InjectModel(Introduction.name) private intros:Model<IntroductionDocument>,@InjectModel(Message.name) private messages:Model<MessageDocument>){}
  async create(userId:string,targetProfileId:string){
-  const own=await this.profiles.findOne({ownerId:userId,publicationStatus:'approved'}).lean();if(!own)throw new BadRequestException('يجب اعتماد استمارتك أولاً قبل طلب التعارف');
+  const own=await this.profiles.findOne({$or:[{ownerId:userId},{subjectConsentBy:userId}],publicationStatus:'approved'}).lean();if(!own)throw new BadRequestException('يجب اعتماد استمارتك أولاً قبل طلب التعارف');
   if(own.subjectType==='bride'&&own.subjectConsentBy!==userId)throw new ForbiddenException('يجب أن تستخدم العروسة حسابها الشخصي لإرسال طلبات التعارف');
   if(String(own._id)===targetProfileId)throw new BadRequestException('لا يمكنك إرسال طلب لنفسك');
   const target=await this.profiles.findOne({_id:targetProfileId,publicationStatus:'approved',isPrivate:false}).lean();if(!target)throw new NotFoundException('الاستمارة غير متاحة');

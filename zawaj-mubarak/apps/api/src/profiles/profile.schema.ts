@@ -11,7 +11,7 @@ export class Profile {
  @Prop({ required: true, trim: true, maxlength: 40 }) maritalStatus!: string;
  @Prop({ required: true, trim: true, maxlength: 80 }) education!: string;
  @Prop({ required: true, trim: true, maxlength: 1000 }) about!: string;
- @Prop({ required: true, enum: ['pending','approved','rejected','withdrawn'], default: 'pending' }) publicationStatus!: 'pending'|'approved'|'rejected';
+ @Prop({ required: true, enum: ['pending','approved','rejected','withdrawn'], default: 'pending' }) publicationStatus!: 'pending'|'approved'|'rejected'|'withdrawn';
  @Prop({ required: true, default: false }) subjectConsent!: boolean;
  @Prop() subjectConsentBy?: string;
  @Prop() subjectConsentAt?: Date;

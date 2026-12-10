@@ -20,3 +20,8 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run build
+      - name: Report dependency advisories
+        run: |
+          npm audit --json > audit.json || true
+          npm audit --omit=dev --json > audit-production.json || true
+          node -e "for (const file of ['audit.json','audit-production.json']) { const a=require('./'+file); console.log(file, a.metadata?.vulnerabilities); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(name, v.severity, 'fix:', JSON.stringify(v.fixAvailable)); }"

@@ -8,7 +8,7 @@ export class Introduction {
  @Prop({required:true}) requesterProfileId!:string;
  @Prop({required:true}) targetProfileId!:string;
  @Prop({required:true,enum:['pending','accepted','rejected','cancelled'],default:'pending'}) status!:string;
- @Prop({required:true,enum:['unpaid','paid','refunded'],default:'unpaid'}) paymentStatus!:string;
+ @Prop({required:true,enum:['unpaid','pending_review','paid','refunded'],default:'unpaid'}) paymentStatus!:string;
  @Prop({default:null}) paymentReference?:string;
  @Prop({default:false}) requesterPhoneConsent!:boolean;
  @Prop({default:false}) targetPhoneConsent!:boolean;

@@ -15,6 +15,7 @@ export class ProfilesService {
   const profile = await this.model.create({ subjectType: input.subjectType, displayName: input.displayName, age, governorate: input.governorate, maritalStatus: input.maritalStatus, education: input.education, about: input.about, subjectConsent: input.subjectConsent === true, isPrivate: input.isPrivate === true, publicationStatus: 'pending' });
   return { id: profile.id, publicationStatus: profile.publicationStatus, message: 'تم استلام الاستمارة وهي قيد مراجعة الإدارة.' };
  }
+ async listPending() { return this.model.find({ publicationStatus: 'pending' }).select('subjectType displayName age governorate maritalStatus education about isPrivate createdAt').sort({ createdAt: 1 }).limit(100).lean(); }
  async search(filters: { governorate?: string; subjectType?: string }) {
   const query: Record<string, unknown> = { publicationStatus: 'approved', isPrivate: false };
   if (filters.governorate) query.governorate = filters.governorate;

@@ -1,35 +1,23 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { Profile, ProfileDocument } from './profile.schema';
+import { Profile,ProfileDocument } from './profile.schema';
 @Injectable()
 export class ProfilesService {
- constructor(@InjectModel(Profile.name) private readonly model: Model<ProfileDocument>) {}
- async create(input: Record<string, unknown>) {
-  const required = ['subjectType','displayName','age','governorate','maritalStatus','education','about'];
-  for (const field of required) if (input[field] === undefined || input[field] === '') throw new BadRequestException('حقل مطلوب: ' + field);
-  if (!['groom','bride'].includes(String(input.subjectType))) throw new BadRequestException('نوع الاستمارة غير صحيح');
-  const age = Number(input.age);
-  if (!Number.isInteger(age) || age < 18 || age > 100) throw new BadRequestException('التسجيل متاح للبالغين من 18 سنة فقط');
-  if (input.subjectType === 'bride' && input.subjectConsent !== true) throw new BadRequestException('موافقة صاحبة الاستمارة البالغة مطلوبة بشكل شخصي');
-  const profile = await this.model.create({ subjectType: input.subjectType, displayName: input.displayName, age, governorate: input.governorate, maritalStatus: input.maritalStatus, education: input.education, about: input.about, subjectConsent: input.subjectConsent === true, isPrivate: input.isPrivate === true, publicationStatus: 'pending' });
-  return { id: profile.id, publicationStatus: profile.publicationStatus, message: 'تم استلام الاستمارة وهي قيد مراجعة الإدارة.' };
+ constructor(@InjectModel(Profile.name) private readonly model:Model<ProfileDocument>){}
+ async create(ownerId:string,input:Record<string,unknown>){
+  const required=['subjectType','displayName','age','governorate','maritalStatus','education','about'];
+  for(const field of required) if(input[field]===undefined||input[field]==='') throw new BadRequestException('حقل مطلوب: '+field);
+  if(!['groom','bride'].includes(String(input.subjectType))) throw new BadRequestException('نوع الاستمارة غير صحيح');
+  const age=Number(input.age); if(!Number.isInteger(age)||age<18||age>100) throw new BadRequestException('التسجيل متاح للبالغين من 18 سنة فقط');
+  if(input.subjectType==='bride'&&input.subjectConsent!==true) throw new BadRequestException('موافقة صاحبة الاستمارة البالغة مطلوبة بشكل شخصي');
+  const existing=await this.model.findOne({ownerId}).lean(); if(existing) throw new BadRequestException('لديك استمارة بالفعل؛ تواصل مع الإدارة لتعديلها');
+  const profile=await this.model.create({ownerId,subjectType:input.subjectType,displayName:input.displayName,age,governorate:input.governorate,maritalStatus:input.maritalStatus,education:input.education,about:input.about,subjectConsent:input.subjectConsent===true,isPrivate:input.isPrivate===true,publicationStatus:'pending'});
+  return {id:profile.id,publicationStatus:profile.publicationStatus,message:'تم استلام الاستمارة وهي قيد مراجعة الإدارة.'};
  }
- async listPending() { return this.model.find({ publicationStatus: 'pending' }).select('subjectType displayName age governorate maritalStatus education about isPrivate createdAt').sort({ createdAt: 1 }).limit(100).lean(); }
- async search(filters: { governorate?: string; subjectType?: string }) {
-  const query: Record<string, unknown> = { publicationStatus: 'approved', isPrivate: false };
-  if (filters.governorate) query.governorate = filters.governorate;
-  if (filters.subjectType && ['groom','bride'].includes(filters.subjectType)) query.subjectType = filters.subjectType;
-  return this.model.find(query).select('subjectType displayName age governorate maritalStatus education about createdAt').sort({ createdAt: -1 }).limit(50).lean();
- }
- async getPublic(id: string) {
-  const profile = await this.model.findOne({ _id: id, publicationStatus: 'approved', isPrivate: false }).select('subjectType displayName age governorate maritalStatus education about createdAt').lean();
-  if (!profile) throw new NotFoundException('الاستمارة غير متاحة');
-  return profile;
- }
- async review(id: string, decision: 'approved'|'rejected') {
-  const profile = await this.model.findByIdAndUpdate(id, { publicationStatus: decision }, { new: true }).select('id publicationStatus').lean();
-  if (!profile) throw new NotFoundException('الاستمارة غير موجودة');
-  return profile;
- }
+ async listMine(ownerId:string){return this.model.find({ownerId}).select('subjectType displayName age governorate maritalStatus education about publicationStatus isPrivate createdAt').sort({createdAt:-1}).limit(5).lean();}
+ async listPending(){return this.model.find({publicationStatus:'pending'}).select('subjectType displayName age governorate maritalStatus education about isPrivate createdAt').sort({createdAt:1}).limit(100).lean();}
+ async search(filters:{governorate?:string;subjectType?:string}){const query:Record<string,unknown>={publicationStatus:'approved',isPrivate:false};if(filters.governorate)query.governorate=filters.governorate;if(filters.subjectType&&['groom','bride'].includes(filters.subjectType))query.subjectType=filters.subjectType;return this.model.find(query).select('subjectType displayName age governorate maritalStatus education about createdAt').sort({createdAt:-1}).limit(50).lean();}
+ async getPublic(id:string){const profile=await this.model.findOne({_id:id,publicationStatus:'approved',isPrivate:false}).select('subjectType displayName age governorate maritalStatus education about createdAt').lean();if(!profile)throw new NotFoundException('الاستمارة غير متاحة');return profile;}
+ async review(id:string,decision:'approved'|'rejected'){const profile=await this.model.findByIdAndUpdate(id,{publicationStatus:decision},{new:true}).select('id publicationStatus').lean();if(!profile)throw new NotFoundException('الاستمارة غير موجودة');return profile;}
 }

@@ -19,7 +19,7 @@ export class PaymentsService{
   if(!secret||!publicKey||!methods.length||!notify||!process.env.PAYMOB_HMAC_SECRET)throw new BadRequestException('إعدادات Paymob غير مكتملة. لم يتم إنشاء عملية دفع.');
   if(!notify.startsWith('https://'))throw new BadRequestException('رابط إشعار الدفع يجب أن يكون HTTPS عاماً');
   const amount=Number(process.env.CONTACT_ACTIVATION_FEE_EGP||25);if(!Number.isFinite(amount)||amount<=0)throw new BadRequestException('قيمة رسوم التفعيل غير صحيحة');
-  const user=await this.users.findById(userId).lean();const profile=await this.profiles.findOne({ownerId:userId}).lean();
+  const user=await this.users.findById(userId).lean();const profile=await this.profiles.findOne({$or:[{ownerId:userId},{subjectConsentBy:userId}]}).lean();
   if(!user?.phone||!profile)throw new BadRequestException('بيانات الحساب غير مكتملة');
   const reference=randomUUID();const payment=await this.payments.create({merchantReference:reference,introductionId,userId,amountCents:Math.round(amount*100),currency:'EGP',status:'pending'});
   const names=String(profile.displayName||'Zawaj User').trim().split(' ');const baseRaw=process.env.PAYMOB_BASE_URL||'https://accept.paymob.com';const base=baseRaw.endsWith('/')?baseRaw.slice(0,-1):baseRaw;
@@ -47,8 +47,10 @@ export class PaymentsService{
   if(!reference)throw new BadRequestException('مرجع عملية الدفع غير موجود');
   const payment=await this.payments.findOne({merchantReference:reference});if(!payment)throw new NotFoundException('عملية الدفع غير معروفة');
   if(Number(obj.amount_cents)!==payment.amountCents||String(obj.currency)!==payment.currency)throw new BadRequestException('قيمة أو عملة عملية الدفع لا تطابق الطلب');
+  const allowedMethods=(process.env.PAYMOB_PAYMENT_METHOD_IDS||'').split(',').map(x=>Number(x.trim())).filter(x=>Number.isInteger(x));
+  if(allowedMethods.length&&!allowedMethods.includes(Number(obj.integration_id)))throw new BadRequestException('معرّف وسيلة الدفع لا يطابق إعدادات المنصة');
   const success=obj.success===true&&obj.pending===false&&obj.error_occured===false;
-  if(!success){await this.payments.updateOne({_id:payment._id,status:'pending'},{$set:{status:'failed',paymobTransactionId:String(obj.id)}});return{received:true,paid:false};}
+  if(!success){await this.payments.updateOne({_id:payment._id,status:{$in:['pending','unknown']}},{$set:{status:'failed',paymobTransactionId:String(obj.id)}});return{received:true,paid:false};}
   if(payment.status==='paid'&&payment.paymobTransactionId!==String(obj.id))throw new BadRequestException('تعارض في مرجع معاملة الدفع');
   const updated=payment.status==='paid'?payment:await this.payments.findOneAndUpdate({_id:payment._id,status:{$in:['pending','unknown']},paymobTransactionId:{$exists:false}},{$set:{status:'paid',paymobTransactionId:String(obj.id)}},{new:true});
   if(updated||payment.status==='paid')await this.intros.updateOne({_id:payment.introductionId,status:'accepted',paymentStatus:'unpaid'},{$set:{paymentStatus:'paid',paymentReference:reference}});

@@ -5,11 +5,12 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: zawaj_mubarak
       MONGO_APP_USER: ${MONGO_APP_USER}
       MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
     volumes:
       - mongo_data:/data/db
-      - ./ops/mongo-init.js:/docker-entrypoint-initdb.d/01-init.js:ro
+      - ./ops/mongo-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
     healthcheck:
       test: ["CMD","mongosh","--quiet","--eval","db.adminCommand('ping').ok"]
       interval: 10s

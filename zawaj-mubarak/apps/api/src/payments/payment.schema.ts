@@ -8,7 +8,7 @@ export class Payment{
  @Prop({required:true,index:true}) userId!:string;
  @Prop({required:true}) amountCents!:number;
  @Prop({required:true,default:'EGP'}) currency!:string;
- @Prop({required:true,enum:['pending','paid','failed','refunded'],default:'pending'}) status!:string;
+ @Prop({required:true,enum:['pending','unknown','paid','failed','refunded'],default:'pending'}) status!:string;
  @Prop({default:null}) intentionId?:string;
  @Prop() paymobTransactionId?:string;
 }

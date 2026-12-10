@@ -14,6 +14,7 @@ export class PaymentsService{
   if(intro.requesterUserId!==userId)throw new ForbiddenException('الدفع متاح لصاحب الطلب فقط');
   if(intro.status!=='accepted')throw new BadRequestException('لا يمكن الدفع قبل قبول الطرفين');
   if(intro.paymentStatus==='paid')return{status:'paid',message:'التواصل مفعّل بالفعل'};
+  const existing=await this.payments.findOne({introductionId,status:{$in:['pending','unknown']}}).lean();if(existing)throw new BadRequestException('توجد محاولة دفع سابقة قيد التحقق. لا تبدأ محاولة جديدة حتى تتم مراجعتها.');
   const secret=process.env.PAYMOB_SECRET_KEY;const publicKey=process.env.PAYMOB_PUBLIC_KEY;const methods=(process.env.PAYMOB_PAYMENT_METHOD_IDS||'').split(',').map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>0);const notify=process.env.PAYMOB_NOTIFICATION_URL;
   if(!secret||!publicKey||!methods.length||!notify||!process.env.PAYMOB_HMAC_SECRET)throw new BadRequestException('إعدادات Paymob غير مكتملة. لم يتم إنشاء عملية دفع.');
   if(!notify.startsWith('https://'))throw new BadRequestException('رابط إشعار الدفع يجب أن يكون HTTPS عاماً');
@@ -24,10 +25,10 @@ export class PaymentsService{
   const names=String(profile.displayName||'Zawaj User').trim().split(/\\s+/);const base=(process.env.PAYMOB_BASE_URL||'https://accept.paymob.com').replace(/\\/$/,'');
   const payload={amount:payment.amountCents,currency:'EGP',payment_methods:methods,items:[{name:'تفعيل التواصل - زواج مبارك',amount:payment.amountCents,description:'رسوم تفعيل التواصل داخل المنصة',quantity:1}],billing_data:{first_name:names[0]||'User',last_name:names.slice(1).join(' ')||'Zawaj',phone_number:user.phone,city:profile.governorate,country:'EGY',state:profile.governorate},special_reference:reference,extras:{merchant_order_id:reference,introduction_id:introductionId},notification_url:notify,redirection_url:process.env.PAYMOB_REDIRECTION_URL};
   let response:Response;
-  try{response=await fetch(base+'/v1/intention/',{method:'POST',headers:{Authorization:'Token '+secret,'Content-Type':'application/json'},body:JSON.stringify(payload)});}catch{await this.payments.deleteOne({_id:payment._id});throw new BadRequestException('تعذر الاتصال ببوابة الدفع؛ لم يتم تأكيد إنشاء عملية.');}
-  if(!response.ok){await this.payments.deleteOne({_id:payment._id});throw new BadRequestException('رفضت بوابة الدفع إنشاء العملية. راجع إعدادات Paymob.');}
+  try{response=await fetch(base+'/v1/intention/',{method:'POST',headers:{Authorization:'Token '+secret,'Content-Type':'application/json'},body:JSON.stringify(payload)});}catch{await this.payments.updateOne({_id:payment._id},{$set:{status:'unknown'}});throw new BadRequestException('انقطع الاتصال أثناء إنشاء عملية الدفع؛ نتيجتها غير مؤكدة. لا تعاود الدفع حتى تتم مراجعتها.');}
+  if(!response.ok){await this.payments.updateOne({_id:payment._id},{$set:{status:'failed'}});throw new BadRequestException('رفضت بوابة الدفع إنشاء العملية. راجع إعدادات Paymob.');}
   const data=await response.json() as {id?:string|number;client_secret?:string};
-  if(!data.client_secret){await this.payments.deleteOne({_id:payment._id});throw new BadRequestException('استجابة بوابة الدفع غير مكتملة.');}
+  if(!data.client_secret){await this.payments.updateOne({_id:payment._id},{$set:{status:'unknown'}});throw new BadRequestException('استجابة بوابة الدفع غير مكتملة؛ لا تعاود الدفع قبل المراجعة.');}
   payment.intentionId=String(data.id||'');await payment.save();
   const url=base+'/unifiedcheckout/?publicKey='+encodeURIComponent(publicKey)+'&clientSecret='+encodeURIComponent(data.client_secret);
   return{status:'pending',amountEgp:amount,checkoutUrl:url,message:'تم إنشاء صفحة الدفع الآمنة. لن يُفعّل التواصل إلا بعد إشعار دفع موثّق من Paymob.'};
@@ -48,9 +49,9 @@ export class PaymentsService{
   if(Number(obj.amount_cents)!==payment.amountCents||String(obj.currency)!==payment.currency)throw new BadRequestException('قيمة أو عملة عملية الدفع لا تطابق الطلب');
   const success=obj.success===true&&obj.pending===false&&obj.error_occured===false;
   if(!success){await this.payments.updateOne({_id:payment._id,status:'pending'},{$set:{status:'failed',paymobTransactionId:String(obj.id)}});return{received:true,paid:false};}
-  if(payment.status==='paid'&&payment.paymobTransactionId===String(obj.id))return{received:true,paid:true,duplicate:true};
-  const updated=await this.payments.findOneAndUpdate({_id:payment._id,status:'pending'},{$set:{status:'paid',paymobTransactionId:String(obj.id)}},{new:true});
-  if(updated)await this.intros.updateOne({_id:payment.introductionId,status:'accepted',paymentStatus:'unpaid'},{$set:{paymentStatus:'paid',paymentReference:reference}});
-  return{received:true,paid:!!updated||payment.status==='paid'};
+  if(payment.status==='paid'&&payment.paymobTransactionId!==String(obj.id))throw new BadRequestException('تعارض في مرجع معاملة الدفع');
+  const updated=payment.status==='paid'?payment:await this.payments.findOneAndUpdate({_id:payment._id,status:{$in:['pending','unknown']},paymobTransactionId:{$exists:false}},{$set:{status:'paid',paymobTransactionId:String(obj.id)}},{new:true});
+  if(updated||payment.status==='paid')await this.intros.updateOne({_id:payment.introductionId,status:'accepted',paymentStatus:'unpaid'},{$set:{paymentStatus:'paid',paymentReference:reference}});
+  return{received:true,paid:!!updated||payment.status==='paid',duplicate:payment.status==='paid'};
  }
 }

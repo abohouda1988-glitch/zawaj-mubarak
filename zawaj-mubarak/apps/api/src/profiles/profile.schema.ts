@@ -3,6 +3,7 @@ import { HydratedDocument } from 'mongoose';
 export type ProfileDocument = HydratedDocument<Profile>;
 @Schema({ timestamps: true, versionKey: false })
 export class Profile {
+ @Prop({ required: true, index: true }) ownerId!: string;
  @Prop({ required: true, enum: ['groom','bride'] }) subjectType!: 'groom'|'bride';
  @Prop({ required: true, trim: true, minlength: 2, maxlength: 60 }) displayName!: string;
  @Prop({ required: true, min: 18, max: 100 }) age!: number;
@@ -17,3 +18,4 @@ export class Profile {
 }
 export const ProfileSchema = SchemaFactory.createForClass(Profile);
 ProfileSchema.index({ publicationStatus: 1, isPrivate: 1, governorate: 1, subjectType: 1 });
+ProfileSchema.index({ ownerId: 1, createdAt: -1 });

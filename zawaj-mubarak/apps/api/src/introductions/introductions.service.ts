@@ -18,7 +18,7 @@ export class IntroductionsService {
   const row=await this.intros.create({requesterUserId:userId,targetUserId:target.ownerId,requesterProfileId:String(own._id),targetProfileId,status:'pending',paymentStatus:'unpaid'});
   return{id:row.id,status:row.status,message:'تم إرسال طلب التعارف مجاناً، وفي انتظار رد الطرف الآخر.'};
  }
- async list(userId:string){return this.intros.find({$or:[{requesterUserId:userId},{targetUserId:userId}]}).sort({createdAt:-1}).limit(100).lean();}
+ async list(userId:string){const rows=await this.intros.find({$or:[{requesterUserId:userId},{targetUserId:userId}]}).sort({createdAt:-1}).limit(100).lean();return rows.map(row=>({...row,direction:row.targetUserId===userId?'incoming':'outgoing'}));}
  async respond(userId:string,id:string,decision:'accepted'|'rejected'){
   const row=await this.intros.findById(id);if(!row)throw new NotFoundException('الطلب غير موجود');
   if(row.targetUserId!==userId)throw new ForbiddenException('هذا الطلب ليس موجهاً إليك');

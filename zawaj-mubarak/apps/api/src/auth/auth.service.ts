@@ -59,7 +59,7 @@ export class AuthService {
   else {const expected=this.digest(phone+':'+code);const a=Buffer.from(expected);const b=Buffer.from(challenge.codeHash);valid=a.length===b.length&&timingSafeEqual(a,b);}
   if(!valid)throw new UnauthorizedException('رمز التحقق غير صحيح');
   challenge.consumed=true;await challenge.save();
-  const user=await this.users.findOneAndUpdate({phone},{$set:{age,phoneVerified:true,active:true},$setOnInsert:{phone,role:'user',accountType:accountTypeInput}},{new:true,upsert:true});
+  const user=await this.users.findOneAndUpdate({phone},{$set:{age,phoneVerified:true,active:true},$setOnInsert:{phone,role:process.env.ADMIN_PHONE===phone?'admin':'user',accountType:accountTypeInput}},{new:true,upsert:true});
   const token=this.sign({sub:user.id,phone:user.phone,role:user.role,exp:Math.floor(Date.now()/1000)+86400});
   return {accessToken:token,tokenType:'Bearer',expiresIn:86400,user:{id:user.id,phone:user.phone,age:user.age,role:user.role,accountType:user.accountType}};
  }

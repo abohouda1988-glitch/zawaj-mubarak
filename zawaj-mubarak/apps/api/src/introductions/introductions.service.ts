@@ -15,7 +15,7 @@ export class IntroductionsService {
   const target=await this.profiles.findOne({_id:targetProfileId,publicationStatus:'approved',isPrivate:false}).lean();if(!target)throw new NotFoundException('الاستمارة غير متاحة');
   if(String(target.ownerId)===userId)throw new BadRequestException('لا يمكنك إرسال طلب لنفسك');
   const exists=await this.intros.findOne({requesterUserId:userId,targetProfileId}).lean();if(exists)throw new BadRequestException('سبق إرسال طلب لهذا الطرف');
-  const row=await this.intros.create({requesterUserId:userId,targetUserId:target.ownerId,requesterProfileId:String(own._id),targetProfileId,status:'pending',paymentStatus:'unpaid'});
+  const row=await this.intros.create({requesterUserId:userId,targetUserId:target.subjectType==='bride'&&target.subjectConsentBy?target.subjectConsentBy:target.ownerId,requesterProfileId:String(own._id),targetProfileId,status:'pending',paymentStatus:'unpaid'});
   return{id:row.id,status:row.status,message:'تم إرسال طلب التعارف مجاناً، وفي انتظار رد الطرف الآخر.'};
  }
  async list(userId:string){const rows=await this.intros.find({$or:[{requesterUserId:userId},{targetUserId:userId}]}).sort({createdAt:-1}).limit(100).lean();return rows.map(row=>({...row,direction:row.targetUserId===userId?'incoming':'outgoing'}));}

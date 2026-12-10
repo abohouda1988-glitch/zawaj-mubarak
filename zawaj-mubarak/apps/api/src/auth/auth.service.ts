@@ -22,7 +22,7 @@ export class AuthService {
  }
  async requestOtp(phoneInput:string){
   const phone=String(phoneInput||'').replaceAll(' ','').replaceAll('-','').replaceAll('(','').replaceAll(')','');
-  if(!/^\\+[1-9]\\d{8,14}$/.test(phone))throw new BadRequestException('اكتب رقم الهاتف بالصيغة الدولية، مثال +2010xxxxxxxx');
+  if(!/^\+[1-9]\d{8,14}$/.test(phone))throw new BadRequestException('اكتب رقم الهاتف بالصيغة الدولية، مثال +2010xxxxxxxx');
   const recent=await this.challenges.findOne({phone,createdAt:{$gt:new Date(Date.now()-60_000)}}).lean();
   if(recent)throw new HttpException('انتظر دقيقة قبل طلب رمز جديد',HttpStatus.TOO_MANY_REQUESTS);
   const code=String(randomInt(100000,1000000));
@@ -46,8 +46,8 @@ export class AuthService {
   const data=await response.json() as {status?:string};return data.status==='approved';
  }
  async verifyOtp(phoneInput:string,codeInput:string,ageInput:number,accountTypeInput:string){
-  const phone=String(phoneInput||'').replace(/[\\s()-]/g,'');const code=String(codeInput||'');
-  if(!/^\\d{6}$/.test(code))throw new BadRequestException('رمز التحقق يجب أن يتكون من 6 أرقام');
+  const phone=String(phoneInput||'').replace(/[\s()-]/g,'');const code=String(codeInput||'');
+  if(!/^\d{6}$/.test(code))throw new BadRequestException('رمز التحقق يجب أن يتكون من 6 أرقام');
   const age=Number(ageInput);if(!Number.isInteger(age)||age<18||age>100)throw new BadRequestException('التسجيل متاح للبالغين من 18 سنة فقط');
   if(!['groom','bride','guardian'].includes(accountTypeInput))throw new BadRequestException('نوع الحساب غير صحيح');
   const challenge=await this.challenges.findOne({phone,consumed:false,expiresAt:{$gt:new Date()}}).sort({createdAt:-1});

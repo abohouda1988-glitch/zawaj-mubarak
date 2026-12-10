@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, TooManyRequestsException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, HttpException, UnauthorizedException, HttpStatus } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';

@@ -45,10 +45,11 @@ export class AuthService {
   if(!response.ok)return false;
   const data=await response.json() as {status?:string};return data.status==='approved';
  }
- async verifyOtp(phoneInput:string,codeInput:string,ageInput:number){
+ async verifyOtp(phoneInput:string,codeInput:string,ageInput:number,accountTypeInput:string){
   const phone=String(phoneInput||'').replace(/[\\s()-]/g,'');const code=String(codeInput||'');
   if(!/^\\d{6}$/.test(code))throw new BadRequestException('رمز التحقق يجب أن يتكون من 6 أرقام');
   const age=Number(ageInput);if(!Number.isInteger(age)||age<18||age>100)throw new BadRequestException('التسجيل متاح للبالغين من 18 سنة فقط');
+  if(!['groom','bride','guardian'].includes(accountTypeInput))throw new BadRequestException('نوع الحساب غير صحيح');
   const challenge=await this.challenges.findOne({phone,consumed:false,expiresAt:{$gt:new Date()}}).sort({createdAt:-1});
   if(!challenge)throw new UnauthorizedException('رمز التحقق منتهي أو غير موجود');
   if(challenge.attempts>=5){await challenge.deleteOne();throw new TooManyRequestsException('تجاوزت عدد المحاولات المسموح');}
@@ -58,8 +59,8 @@ export class AuthService {
   else {const expected=this.digest(phone+':'+code);const a=Buffer.from(expected);const b=Buffer.from(challenge.codeHash);valid=a.length===b.length&&timingSafeEqual(a,b);}
   if(!valid)throw new UnauthorizedException('رمز التحقق غير صحيح');
   challenge.consumed=true;await challenge.save();
-  const user=await this.users.findOneAndUpdate({phone},{$set:{age,phoneVerified:true,active:true},$setOnInsert:{phone,role:'user'}},{new:true,upsert:true});
+  const user=await this.users.findOneAndUpdate({phone},{$set:{age,phoneVerified:true,active:true},$setOnInsert:{phone,role:'user',accountType:accountTypeInput}},{new:true,upsert:true});
   const token=this.sign({sub:user.id,phone:user.phone,role:user.role,exp:Math.floor(Date.now()/1000)+86400});
-  return {accessToken:token,tokenType:'Bearer',expiresIn:86400,user:{id:user.id,phone:user.phone,age:user.age,role:user.role}};
+  return {accessToken:token,tokenType:'Bearer',expiresIn:86400,user:{id:user.id,phone:user.phone,age:user.age,role:user.role,accountType:user.accountType}};
  }
 }

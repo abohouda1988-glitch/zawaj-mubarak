@@ -1,19 +1,24 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Profile,ProfileDocument } from './profile.schema';
+import {BadRequestException,Injectable,NotFoundException} from '@nestjs/common';
+import {InjectModel} from '@nestjs/mongoose';
+import {Model} from 'mongoose';
+import {Profile,ProfileDocument} from './profile.schema';
+import {User,UserDocument} from '../auth/user.schema';
+import {Consent,ConsentDocument} from '../consents/consent.schema';
 @Injectable()
-export class ProfilesService {
- constructor(@InjectModel(Profile.name) private readonly model:Model<ProfileDocument>){}
+export class ProfilesService{
+ constructor(@InjectModel(Profile.name) private model:Model<ProfileDocument>,@InjectModel(User.name) private users:Model<UserDocument>,@InjectModel(Consent.name) private consents:Model<ConsentDocument>){}
  async create(ownerId:string,input:Record<string,unknown>){
   const required=['subjectType','displayName','age','governorate','maritalStatus','education','about'];
-  for(const field of required) if(input[field]===undefined||input[field]==='') throw new BadRequestException('حقل مطلوب: '+field);
-  if(!['groom','bride'].includes(String(input.subjectType))) throw new BadRequestException('نوع الاستمارة غير صحيح');
-  const age=Number(input.age); if(!Number.isInteger(age)||age<18||age>100) throw new BadRequestException('التسجيل متاح للبالغين من 18 سنة فقط');
-  if(input.subjectType==='bride'&&input.subjectConsent!==true) throw new BadRequestException('موافقة صاحبة الاستمارة البالغة مطلوبة بشكل شخصي');
-  const existing=await this.model.findOne({ownerId}).lean(); if(existing) throw new BadRequestException('لديك استمارة بالفعل؛ تواصل مع الإدارة لتعديلها');
-  const profile=await this.model.create({ownerId,subjectType:input.subjectType,displayName:input.displayName,age,governorate:input.governorate,maritalStatus:input.maritalStatus,education:input.education,about:input.about,subjectConsent:input.subjectConsent===true,isPrivate:input.isPrivate===true,publicationStatus:'pending'});
-  return {id:profile.id,publicationStatus:profile.publicationStatus,message:'تم استلام الاستمارة وهي قيد مراجعة الإدارة.'};
+  for(const field of required)if(input[field]===undefined||input[field]==='')throw new BadRequestException('حقل مطلوب: '+field);
+  if(!['groom','bride'].includes(String(input.subjectType)))throw new BadRequestException('نوع الاستمارة غير صحيح');
+  const age=Number(input.age);if(!Number.isInteger(age)||age<18||age>100)throw new BadRequestException('التسجيل متاح للبالغين من 18 سنة فقط');
+  if(input.subjectConsent!==true)throw new BadRequestException('الموافقة الشخصية الصريحة على تقديم الاستمارة مطلوبة');
+  const user=await this.users.findById(ownerId).lean();if(!user||!user.active||!user.phoneVerified)throw new BadRequestException('الحساب غير موثق');
+  if(age!==user.age)throw new BadRequestException('سن الاستمارة يجب أن يطابق السن المسجل في الحساب');
+  const existing=await this.model.findOne({ownerId}).lean();if(existing)throw new BadRequestException('لديك استمارة بالفعل؛ تواصل مع الإدارة لتعديلها');
+  const profile=await this.model.create({ownerId,subjectType:input.subjectType,displayName:input.displayName,age,governorate:input.governorate,maritalStatus:input.maritalStatus,education:input.education,about:input.about,subjectConsent:true,isPrivate:input.isPrivate===true,publicationStatus:'pending'});
+  await this.consents.create([{userId:ownerId,profileId:String(profile._id),consentType:'profile_submission',granted:true,policyVersion:process.env.CONSENT_POLICY_VERSION||'1.0'},{userId:ownerId,profileId:String(profile._id),consentType:'public_visibility',granted:input.isPrivate!==true,policyVersion:process.env.CONSENT_POLICY_VERSION||'1.0'}]);
+  return{id:profile.id,publicationStatus:profile.publicationStatus,message:'تم استلام الاستمارة وهي قيد مراجعة الإدارة.'};
  }
  async listMine(ownerId:string){return this.model.find({ownerId}).select('subjectType displayName age governorate maritalStatus education about publicationStatus isPrivate createdAt').sort({createdAt:-1}).limit(5).lean();}
  async listPending(){return this.model.find({publicationStatus:'pending'}).select('subjectType displayName age governorate maritalStatus education about isPrivate createdAt').sort({createdAt:1}).limit(100).lean();}

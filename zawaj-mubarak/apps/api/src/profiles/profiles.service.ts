@@ -12,7 +12,7 @@ export class ProfilesService{
   for(const field of required)if(input[field]===undefined||input[field]==='')throw new BadRequestException('حقل مطلوب: '+field);
   if(!['groom','bride'].includes(String(input.subjectType)))throw new BadRequestException('نوع الاستمارة غير صحيح');
   const age=Number(input.age);if(!Number.isInteger(age)||age<18||age>100)throw new BadRequestException('التسجيل متاح للبالغين من 18 سنة فقط');
-  const user=await this.users.findById(ownerId).lean();if(!user||!user.active||!user.phoneVerified)throw new BadRequestException('الحساب غير موثق');
+  const user=await this.users.findById(ownerId).lean();if(!user||!user.active)throw new BadRequestException('الالحساب غير متاح');
   if(user.accountType!=='guardian'&&age!==user.age)throw new BadRequestException('سن الاستمارة يجب أن يطابق السن المسجل في الحساب');
   if(input.subjectType==='groom'&&(user.accountType!=='groom'||input.subjectConsent!==true))throw new BadRequestException('يلزم حساب عريس وموافقة شخصية صريحة');
   if(input.subjectType==='bride'&&!['bride','guardian'].includes(user.accountType))throw new BadRequestException('يلزم حساب عروسة أو ولي أمر لإنشاء هذه الاستمارة');
@@ -25,7 +25,7 @@ export class ProfilesService{
  }
  async grantBrideConsent(userId:string,profileId:string){
   const [user,profile]=await Promise.all([this.users.findById(userId).lean(),this.model.findById(profileId)]);
-  if(!user||!user.active||!user.phoneVerified||user.accountType!=='bride'||user.age<18)throw new BadRequestException('الموافقة متاحة لحساب عروسة بالغة موثق برقم الهاتف فقط');
+  if(!user||!user.active||user.accountType!=='bride'||user.age<18)throw new BadRequestException('الموافقة متاحة لحساب عروسة بالغة مسجل بنفسها فقط');
   if(!profile||profile.subjectType!=='bride')throw new NotFoundException('استمارة العروسة غير موجودة');
   if(user.age!==profile.age)throw new BadRequestException('سن الحساب الموثق يجب أن يطابق سن صاحبة الاستمارة');
   if(profile.subjectConsent)throw new BadRequestException('الموافقة مسجلة بالفعل');

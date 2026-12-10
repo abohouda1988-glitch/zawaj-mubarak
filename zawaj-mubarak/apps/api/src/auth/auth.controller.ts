@@ -1,10 +1,5 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
-import { OtpRateLimitGuard } from './otp-rate-limit.guard';
-import { AuthService } from './auth.service';
-import {RequestOtpDto,VerifyOtpDto} from './auth.dto';
+import {Body,Controller,Post} from '@nestjs/common';
+import {AuthService} from './auth.service';
+import {RegisterDto,LoginDto} from './auth.dto';
 @Controller('auth')
-export class AuthController {
- constructor(private readonly auth:AuthService){}
- @Post('otp/request') @UseGuards(OtpRateLimitGuard) request(@Body() body:RequestOtpDto) { return this.auth.requestOtp(body.phone); }
- @Post('otp/verify') verify(@Body() body:VerifyOtpDto) { return this.auth.verifyOtp(body.phone,body.code,body.age,body.accountType); }
-}
+export class AuthController{constructor(private readonly auth:AuthService){} @Post('register') register(@Body() body:RegisterDto){return this.auth.register(body);} @Post('login') login(@Body() body:LoginDto){return this.auth.login(body);}}

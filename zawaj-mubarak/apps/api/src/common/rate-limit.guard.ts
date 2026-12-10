@@ -7,7 +7,7 @@ export class RateLimitGuard implements CanActivate{
   if(!bucket||bucket.resetAt<=now){bucket={count:0,resetAt:now+60_000};this.buckets.set(key,bucket);}
   bucket.count+=1;
   if(this.buckets.size>10000){for(const [k,v] of this.buckets)if(v.resetAt<=now)this.buckets.delete(k);}
-  if(bucket.count>120)throw new new HttpException('عدد الطلبات كبير؛ حاول بعد دقيقة',HttpStatus.TOO_MANY_REQUESTS);
+  if(bucket.count>120)throw new HttpException('عدد الطلبات كبير؛ حاول بعد دقيقة',HttpStatus.TOO_MANY_REQUESTS);
   return true;
  }
 }

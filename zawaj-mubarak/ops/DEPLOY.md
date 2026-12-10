@@ -2,6 +2,7 @@
 
 ## المتطلبات
 - خادم Linux حديث بذاكرة 2 GB على الأقل، وDocker Engine + Docker Compose.
+- صور البناء تستخدم Node.js 22.
 - نطاق تملكه، وسجل DNS من نوع A/AAAA يشير إلى عنوان الخادم.
 - حساب Twilio Verify لاختبار OTP الحقيقي.
 - حساب Paymob تاجر ومفاتيح اختبار وIntegration ID مفعّل. لا تستخدم بيانات live قبل اختبار test end-to-end.

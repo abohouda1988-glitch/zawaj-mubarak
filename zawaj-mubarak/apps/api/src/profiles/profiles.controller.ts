@@ -3,7 +3,6 @@ import { AuthGuard } from '../auth/auth.guard';
 import { AdminGuard } from '../auth/admin.guard';
 import { ProfilesService } from './profiles.service';
 import {CreateProfileDto,ReviewProfileDto,ProfilePrivacyDto} from './profiles.dto';
-import {CreateProfileDto,ReviewProfileDto,ProfilePrivacyDto} from './profiles.dto';
 @Controller('profiles')
 export class ProfilesController {
  constructor(private readonly profiles: ProfilesService) {}

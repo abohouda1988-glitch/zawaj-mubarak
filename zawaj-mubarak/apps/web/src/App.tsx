@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 
 type Profile = { _id?: string; id?: string; subjectType: 'groom'|'bride'; displayName: string; age: number; governorate: string; maritalStatus: string; education: string; about: string };
-const API = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const API = import.meta.env.VITE_API_URL || '/api';
 
 export default function App() {
  const [tab,setTab] = useState<'home'|'create'|'search'|'requests'|'admin'|'consent'>('home');

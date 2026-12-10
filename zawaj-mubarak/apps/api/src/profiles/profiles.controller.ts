@@ -9,6 +9,8 @@ export class ProfilesController {
  @Get() search(@Query('governorate') governorate?:string,@Query('subjectType') subjectType?:string) { return this.profiles.search({governorate,subjectType}); }
  @Get('admin/pending') pending(@Headers('x-admin-key') key?:string) { this.assertAdmin(key); return this.profiles.listPending(); }
  @Get('mine') @UseGuards(AuthGuard) mine(@Req() req:any) { return this.profiles.listMine(String(req.user.id)); }
+ @Patch('mine/privacy') @UseGuards(AuthGuard) privacy(@Req() req:any,@Body() body:{isPrivate:boolean}) { return this.profiles.setPrivacy(String(req.user.id),body.isPrivate===true); }
+ @Post('mine/withdraw') @UseGuards(AuthGuard) withdraw(@Req() req:any) { return this.profiles.withdraw(String(req.user.id)); }
  @Get(':id') getOne(@Param('id') id:string) { return this.profiles.getPublic(id); }
  @Patch(':id/review') review(@Param('id') id:string,@Body() body:{decision:'approved'|'rejected'},@Headers('x-admin-key') key?:string) {
   this.assertAdmin(key); if(!body||!['approved','rejected'].includes(body.decision)) throw new HttpException('قرار المراجعة غير صحيح',HttpStatus.BAD_REQUEST);

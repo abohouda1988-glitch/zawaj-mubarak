@@ -39,3 +39,6 @@
 - لا تستخدم بيانات شخصية حقيقية قبل إكمال هذه البنود واجتياز اختبارات القبول.
 
 راجع `docs/IMPLEMENTATION_STATUS.md` و`docs/SECURITY_PRIVACY.md`.
+
+## النشر الإنتاجي
+راجع [دليل النشر](ops/DEPLOY.md) وملف `.env.production.example`. لا ترفع الملف المعبأ بالأسرار إلى Git. يلزم نطاق عام وخادم Docker وحسابات Twilio وPaymob قبل الإطلاق.

@@ -3,7 +3,6 @@ import {AuthGuard} from '../auth/auth.guard';
 import {AdminGuard} from '../auth/admin.guard';
 import {ReportsService} from './reports.service';
 import {CreateReportDto,ReviewReportDto} from './reports.dto';
-import {CreateReportDto,ReviewReportDto} from './reports.dto';
 @Controller('reports')
 export class ReportsController{
  constructor(private service:ReportsService){}

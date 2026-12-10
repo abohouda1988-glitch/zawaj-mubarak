@@ -27,6 +27,7 @@ export class ProfilesService{
   const [user,profile]=await Promise.all([this.users.findById(userId).lean(),this.model.findById(profileId)]);
   if(!user||!user.active||!user.phoneVerified||user.accountType!=='bride'||user.age<18)throw new BadRequestException('الموافقة متاحة لحساب عروسة بالغة موثق برقم الهاتف فقط');
   if(!profile||profile.subjectType!=='bride')throw new NotFoundException('استمارة العروسة غير موجودة');
+  if(user.age!==profile.age)throw new BadRequestException('سن الحساب الموثق يجب أن يطابق سن صاحبة الاستمارة');
   if(profile.subjectConsent)throw new BadRequestException('الموافقة مسجلة بالفعل');
   if(profile.subjectConsent)throw new BadRequestException('الموافقة مسجلة بالفعل');
   profile.subjectConsent=true;profile.subjectConsentBy=userId;profile.subjectConsentAt=new Date();await profile.save();

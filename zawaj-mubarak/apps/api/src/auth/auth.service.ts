@@ -24,7 +24,7 @@ export class AuthService {
   const phone=String(phoneInput||'').replace(/[\\s()-]/g,'');
   if(!/^\\+[1-9]\\d{8,14}$/.test(phone))throw new BadRequestException('اكتب رقم الهاتف بالصيغة الدولية، مثال +2010xxxxxxxx');
   const recent=await this.challenges.findOne({phone,createdAt:{$gt:new Date(Date.now()-60_000)}}).lean();
-  if(recent)throw new TooManyRequestsException('انتظر دقيقة قبل طلب رمز جديد');
+  if(recent)throw new new HttpException('انتظر دقيقة قبل طلب رمز جديد',HttpStatus.TOO_MANY_REQUESTS);
   const code=String(randomInt(100000,1000000));
   const delivery=await this.sendOtp(phone,code);
   await this.challenges.create({phone,codeHash:delivery.provider==='twilio'?'twilio':this.digest(phone+':'+code),expiresAt:new Date(Date.now()+5*60_000),attempts:0,consumed:false});
@@ -52,7 +52,7 @@ export class AuthService {
   if(!['groom','bride','guardian'].includes(accountTypeInput))throw new BadRequestException('نوع الحساب غير صحيح');
   const challenge=await this.challenges.findOne({phone,consumed:false,expiresAt:{$gt:new Date()}}).sort({createdAt:-1});
   if(!challenge)throw new UnauthorizedException('رمز التحقق منتهي أو غير موجود');
-  if(challenge.attempts>=5){await challenge.deleteOne();throw new TooManyRequestsException('تجاوزت عدد المحاولات المسموح');}
+  if(challenge.attempts>=5){await challenge.deleteOne();throw new new HttpException('تجاوزت عدد المحاولات المسموح',HttpStatus.TOO_MANY_REQUESTS);}
   challenge.attempts+=1;await challenge.save();
   let valid=false;
   if(challenge.codeHash==='twilio')valid=await this.verifyWithTwilio(phone,code);

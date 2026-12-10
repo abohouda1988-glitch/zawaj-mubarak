@@ -6,23 +6,28 @@ import {User,UserDocument} from '../auth/user.schema';
 import {Consent,ConsentDocument} from '../consents/consent.schema';
 import {Introduction,IntroductionDocument} from './introduction.schema';
 import {Message,MessageDocument} from './message.schema';
+import {Block,BlockDocument} from '../safety/block.schema';
 @Injectable()
 export class IntroductionsService {
- constructor(@InjectModel(Profile.name) private profiles:Model<ProfileDocument>,@InjectModel(User.name) private users:Model<UserDocument>,@InjectModel(Consent.name) private consents:Model<ConsentDocument>,@InjectModel(Introduction.name) private intros:Model<IntroductionDocument>,@InjectModel(Message.name) private messages:Model<MessageDocument>){}
+ constructor(@InjectModel(Profile.name) private profiles:Model<ProfileDocument>,@InjectModel(User.name) private users:Model<UserDocument>,@InjectModel(Consent.name) private consents:Model<ConsentDocument>,@InjectModel(Introduction.name) private intros:Model<IntroductionDocument>,@InjectModel(Message.name) private messages:Model<MessageDocument>,@InjectModel(Block.name) private blocks:Model<BlockDocument>){}
+ private async assertNotBlocked(a:string,b:string){if(await this.blocks.exists({$or:[{blockerUserId:a,blockedUserId:b},{blockerUserId:b,blockedUserId:a}]}))throw new ForbiddenException('التواصل بين الحسابين غير متاح بسبب الحظر');}
  async create(userId:string,targetProfileId:string){
   const own=await this.profiles.findOne({$or:[{ownerId:userId},{subjectConsentBy:userId}],publicationStatus:'approved'}).lean();if(!own)throw new BadRequestException('يجب اعتماد استمارتك أولاً قبل طلب التعارف');
   if(own.subjectType==='bride'&&own.subjectConsentBy!==userId)throw new ForbiddenException('يجب أن تستخدم العروسة حسابها الشخصي لإرسال طلبات التعارف');
   if(String(own._id)===targetProfileId)throw new BadRequestException('لا يمكنك إرسال طلب لنفسك');
   const target=await this.profiles.findOne({_id:targetProfileId,publicationStatus:'approved',isPrivate:false}).lean();if(!target)throw new NotFoundException('الاستمارة غير متاحة');
-  if(String(target.ownerId)===userId)throw new BadRequestException('لا يمكنك إرسال طلب لنفسك');
+  const targetUserId=target.subjectType==='bride'&&target.subjectConsentBy?target.subjectConsentBy:target.ownerId;
+  if(targetUserId===userId)throw new BadRequestException('لا يمكنك إرسال طلب لنفسك');
+  await this.assertNotBlocked(userId,targetUserId);
   const exists=await this.intros.findOne({requesterUserId:userId,targetProfileId}).lean();if(exists)throw new BadRequestException('سبق إرسال طلب لهذا الطرف');
-  const row=await this.intros.create({requesterUserId:userId,targetUserId:target.subjectType==='bride'&&target.subjectConsentBy?target.subjectConsentBy:target.ownerId,requesterProfileId:String(own._id),targetProfileId,status:'pending',paymentStatus:'unpaid'});
+  const row=await this.intros.create({requesterUserId:userId,targetUserId,requesterProfileId:String(own._id),targetProfileId,status:'pending',paymentStatus:'unpaid'});
   return{id:row.id,status:row.status,message:'تم إرسال طلب التعارف مجاناً، وفي انتظار رد الطرف الآخر.'};
  }
  async list(userId:string):Promise<any[]>{const rows=await this.intros.find({$or:[{requesterUserId:userId},{targetUserId:userId}]}).sort({createdAt:-1}).limit(100).lean();return rows.map(row=>({...row,direction:row.targetUserId===userId?'incoming':'outgoing'}));}
  async respond(userId:string,id:string,decision:'accepted'|'rejected'){
   const row=await this.intros.findById(id);if(!row)throw new NotFoundException('الطلب غير موجود');
   if(row.targetUserId!==userId)throw new ForbiddenException('هذا الطلب ليس موجهاً إليك');
+  await this.assertNotBlocked(row.requesterUserId,row.targetUserId);
   if(row.status!=='pending')throw new BadRequestException('تم الرد على هذا الطلب من قبل');
   row.status=decision;await row.save();return{id:row.id,status:row.status,paymentStatus:row.paymentStatus};
  }
@@ -38,6 +43,7 @@ export class IntroductionsService {
   const text=String(body||'').trim();if(!text||text.length>2000)throw new BadRequestException('الرسالة مطلوبة وبحد أقصى 2000 حرف');
   const row=await this.intros.findById(id);if(!row)throw new NotFoundException('المحادثة غير موجودة');
   if(row.requesterUserId!==userId&&row.targetUserId!==userId)throw new ForbiddenException('غير مصرح');
+  await this.assertNotBlocked(row.requesterUserId,row.targetUserId);
   if(row.status!=='accepted'||row.paymentStatus!=='paid')throw new BadRequestException('الرسائل تفتح بعد قبول الطرفين وتفعيل الدفع فقط');
   const message=await this.messages.create({introductionId:id,senderUserId:userId,body:text});return{id:message.id,createdAt:message.get('createdAt')};
  }

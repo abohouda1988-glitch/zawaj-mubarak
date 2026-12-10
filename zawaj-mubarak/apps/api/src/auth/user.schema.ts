@@ -5,6 +5,7 @@ export type UserDocument = HydratedDocument<User>;
 export class User {
  @Prop({ required: true, unique: true, trim: true }) phone!: string;
  @Prop({ required: true, min: 18, max: 100 }) age!: number;
+ @Prop({required:true,enum:['groom','bride','guardian']}) accountType!: 'groom'|'bride'|'guardian';
  @Prop({ required: true, default: true }) phoneVerified!: boolean;
  @Prop({ required: true, enum: ['user','admin'], default: 'user' }) role!: 'user'|'admin';
  @Prop({ default: true }) active!: boolean;

@@ -17,7 +17,7 @@ export class ProfilesService{
   if(input.subjectType==='groom'&&(user.accountType!=='groom'||input.subjectConsent!==true))throw new BadRequestException('يلزم حساب عريس وموافقة شخصية صريحة');
   if(input.subjectType==='bride'&&!['bride','guardian'].includes(user.accountType))throw new BadRequestException('يلزم حساب عروسة أو ولي أمر لإنشاء هذه الاستمارة');
   if(input.subjectType==='bride'&&user.accountType==='bride'&&input.subjectConsent!==true)throw new BadRequestException('موافقة العروسة الشخصية مطلوبة');
-  const existing=await this.model.findOne({ownerId}).lean();if(existing)throw new BadRequestException('لديك استمارة بالفعل؛ تواصل مع الإدارة لتعديلها');
+  const existing=await this.model.findOne({ownerId,publicationStatus:{$ne:'withdrawn'}}).lean();if(existing)throw new BadRequestException('لديك استمارة بالفعل؛ تواصل مع الإدارة لتعديلها');
   const brideConsent=input.subjectType==='bride'&&user.accountType==='bride'&&input.subjectConsent===true;
   const profile=await this.model.create({ownerId,subjectType:input.subjectType,displayName:input.displayName,age,governorate:input.governorate,maritalStatus:input.maritalStatus,education:input.education,about:input.about,subjectConsent:input.subjectType==='groom'||brideConsent,subjectConsentBy:brideConsent?ownerId:undefined,subjectConsentAt:brideConsent?new Date():undefined,isPrivate:input.isPrivate===true,publicationStatus:'pending'});
   await this.consents.create([{userId:ownerId,profileId:String(profile._id),consentType:'profile_submission',granted:true,policyVersion:process.env.CONSENT_POLICY_VERSION||'1.0'},{userId:ownerId,profileId:String(profile._id),consentType:'public_visibility',granted:input.isPrivate!==true,policyVersion:process.env.CONSENT_POLICY_VERSION||'1.0'}]);

@@ -8,7 +8,7 @@ const scrypt=promisify(scryptCb);
 @Injectable()
 export class AuthService{
  constructor(@InjectModel(User.name) private users:Model<UserDocument>){}
- private normalizePhone(input:string){let p=String(input||'').replace(/[\\s()-]/g,'');if(/^01[0125]\\d{8}$/.test(p))p='+2'+p;else if(/^201[0125]\\d{8}$/.test(p))p='+'+p;if(!/^\\+201[0125]\\d{8}$/.test(p))throw new BadRequestException('اكتب رقم موبايل مصري صحيحاً، مثال 01012345678');return p;}
+ private normalizePhone(input:string){let p=String(input||'').replace(/[\s()-]/g,'');if(/^01[0125]\d{8}$/.test(p))p='+2'+p;else if(/^201[0125]\d{8}$/.test(p))p='+'+p;if(!/^\+201[0125]\d{8}$/.test(p))throw new BadRequestException('اكتب رقم موبايل مصري صحيحاً، مثال 01012345678');return p;}
  private sign(payload:Record<string,unknown>){const secret=process.env.JWT_SECRET;if(!secret||secret.length<32)throw new Error('JWT_SECRET must contain at least 32 characters');const enc=(v:unknown)=>Buffer.from(JSON.stringify(v)).toString('base64url');const h=enc({alg:'HS256',typ:'JWT'}),b=enc(payload),d=h+'.'+b;return d+'.'+createHmac('sha256',secret).update(d).digest('base64url');}
  private async passwordHash(password:string){const salt=randomBytes(16);const key=await scrypt(password,salt,64) as Buffer;return salt.toString('hex')+':'+key.toString('hex');}
  private async passwordMatches(password:string,stored:string){const [saltHex,keyHex]=String(stored||'').split(':');if(!saltHex||!keyHex)return false;const expected=Buffer.from(keyHex,'hex');const actual=await scrypt(password,Buffer.from(saltHex,'hex'),expected.length) as Buffer;return actual.length===expected.length&&timingSafeEqual(actual,expected);}

@@ -3,3 +3,5 @@
 .auth-panel{max-width:480px;margin:20px auto;display:grid;gap:14px}.auth-panel label{display:grid;gap:7px;font-weight:700;font-size:13px}.auth-panel input{border:1px solid #dfe5dd;border-radius:9px;padding:12px;font:inherit}.auth-panel p{color:#74847a}.auth-ok{background:#edf4ed;padding:12px;border-radius:10px}.auth-ok button{border:0;background:transparent;color:#315b48;text-decoration:underline;cursor:pointer;font:inherit}
 
 .request-button{margin-top:12px;width:100%}.panel>label{display:grid;gap:8px;margin:16px 0}.panel>label input{border:1px solid #dfe5dd;border-radius:9px;padding:12px;font:inherit}.panel>.profile-card{margin-top:14px}
+
+.conversation{margin-top:14px;padding:14px;background:#f7f8f3;border-radius:12px;display:grid;gap:9px}.conversation textarea{width:100%;border:1px solid #dfe5dd;border-radius:9px;padding:10px;font:inherit}.message-line{background:white;padding:8px 11px;border-radius:8px;margin:0}.privacy-controls{margin-top:25px;padding:18px;border-top:1px solid #e8e8df;display:flex;gap:12px;flex-wrap:wrap;align-items:center}.privacy-controls h3{width:100%;margin:0}
